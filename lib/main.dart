@@ -4,6 +4,8 @@ import 'package:firebase_core/firebase_core.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'firebase_options.dart';
+import 'screens/customer/customer_login.dart' show CustomerLogin;
+
 
 const Color navyBlue = Color(0xFF102A43);
 const Color lightBlue = Color(0xFFEAF1F8);
@@ -371,6 +373,27 @@ await FirebaseFirestore.instance
                           fontSize: 12,
                               ),
                       ),
+                      const SizedBox(height: 15),
+
+                    Center(
+                      child: TextButton(
+                        onPressed: () {
+                          Navigator.push(
+                            context,
+                            MaterialPageRoute(
+                              builder: (context) => const CustomerLogin(),
+                            ),
+                          );
+                        },
+                        child: const Text(
+                          'Already have an account? Login',
+                          style: TextStyle(
+                            color: navyBlue,
+                            fontWeight: FontWeight.bold,
+                          ),
+                        ),
+                      ),
+                    ),
                             ],
                   ),
                 ),
