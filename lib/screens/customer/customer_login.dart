@@ -1,8 +1,12 @@
-
-import 'package:flutter/material.dart';
 import 'package:firebase_auth/firebase_auth.dart';
+import 'package:flutter/material.dart';
 
-const Color navyBlue = Color(0xFF102A43);
+import '../../theme/shramashakti_theme.dart';
+import '../../widgets/animations/motion_widgets.dart';
+import '../../widgets/auth_page_frame.dart';
+import 'customer_home.dart';
+import 'customer_registration.dart';
+import 'forgot_password.dart';
 
 class CustomerLogin extends StatefulWidget {
   const CustomerLogin({super.key});
@@ -12,286 +16,170 @@ class CustomerLogin extends StatefulWidget {
 }
 
 class _CustomerLoginState extends State<CustomerLogin> {
-  final formKey = GlobalKey<FormState>();
-  final emailController = TextEditingController();
-  final passwordController = TextEditingController();
-
-  bool hidePassword = true;
-  bool isLoading = false;
+  final _formKey = GlobalKey<FormState>();
+  final _email = TextEditingController();
+  final _password = TextEditingController();
+  bool _hidePassword = true;
+  bool _loading = false;
 
   @override
   void dispose() {
-    emailController.dispose();
-    passwordController.dispose();
+    _email.dispose();
+    _password.dispose();
     super.dispose();
   }
 
-  Future<void> loginCustomer() async {
-    if (!formKey.currentState!.validate()) return;
-
-    setState(() {
-      isLoading = true;
-    });
-
+  Future<void> _login() async {
+    if (!_formKey.currentState!.validate()) return;
+    setState(() => _loading = true);
     try {
       await FirebaseAuth.instance.signInWithEmailAndPassword(
-        email: emailController.text.trim(),
-        password: passwordController.text.trim(),
+        email: _email.text.trim(),
+        password: _password.text,
       );
-
       if (!mounted) return;
-
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text(
-            'Login successful! Welcome to Shramashakti.',
-          ),
-          backgroundColor: Colors.green,
-        ),
-      );
-
-      // Customer Home Page navigation will be added later.
-
-    } on FirebaseAuthException catch (e) {
-      String message = 'Login failed. Please try again.';
-
-      if (e.code == 'user-not-found') {
-        message = 'No account found with this email.';
-      } else if (e.code == 'wrong-password' ||
-          e.code == 'invalid-credential') {
-        message = 'Incorrect email or password.';
-      } else if (e.code == 'invalid-email') {
-        message = 'Please enter a valid email address.';
-      } else if (e.code == 'too-many-requests') {
-        message = 'Too many attempts. Try again later.';
-      }
-
+      Navigator.of(context)
+          .pushReplacement(fadeSlideRoute(const CustomerHome()));
+    } on FirebaseAuthException catch (error) {
       if (!mounted) return;
-
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(message)),
-      );
-    } catch (e) {
-      if (!mounted) return;
-
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Something went wrong. Please try again.'),
-        ),
-      );
+      final message = switch (error.code) {
+        'user-not-found' => 'No account was found for that email.',
+        'wrong-password' ||
+        'invalid-credential' => 'Email or password is incorrect.',
+        'invalid-email' => 'Enter a valid email address.',
+        'too-many-requests' => 'Too many attempts. Please try again later.',
+        'network-request-failed' =>
+          'Check your internet connection and try again.',
+        _ => error.message ?? 'Login failed. Please try again.',
+      };
+      _showMessage(message);
+    } catch (_) {
+      if (mounted) _showMessage('Something went wrong. Please try again.');
     } finally {
-      if (mounted) {
-        setState(() {
-          isLoading = false;
-        });
-      }
+      if (mounted) setState(() => _loading = false);
     }
   }
 
-  Future<void> forgotPassword() async {
-    final email = emailController.text.trim();
-
-    if (email.isEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Please enter your email address first.'),
-        ),
-      );
-      return;
-    }
-
-    try {
-      await FirebaseAuth.instance.sendPasswordResetEmail(
-        email: email,
-      );
-
-      if (!mounted) return;
-
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Password reset email sent.'),
-          backgroundColor: Colors.green,
-        ),
-      );
-    } on FirebaseAuthException catch (e) {
-      if (!mounted) return;
-
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(e.message ?? 'Unable to send reset email.'),
-        ),
-      );
-    }
+  void _showMessage(String message) {
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text(message), behavior: SnackBarBehavior.floating),
+    );
   }
 
   @override
-  Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(
-        title: const Text('Customer Login'),
-        backgroundColor: navyBlue,
-        foregroundColor: Colors.white,
-      ),
-      body: SingleChildScrollView(
-        padding: const EdgeInsets.all(24),
-        child: Form(
-          key: formKey,
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              const SizedBox(height: 30),
-
-              const Center(
-                child: Icon(
-                  Icons.account_circle,
-                  size: 85,
-                  color: navyBlue,
-                ),
+  Widget build(BuildContext context) => AuthPageFrame(
+    title: 'Welcome back',
+    subtitle: 'Log in to continue to your Shramashakti account.',
+    icon: Icons.waving_hand_rounded,
+    child: Form(
+      key: _formKey,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          AnimatedEntrance(
+            delay: const Duration(milliseconds: 80),
+            child: TextFormField(
+              controller: _email,
+              keyboardType: TextInputType.emailAddress,
+              textInputAction: TextInputAction.next,
+              autofillHints: const [
+                AutofillHints.username,
+                AutofillHints.email,
+              ],
+              decoration: const InputDecoration(
+                labelText: 'Email address',
+                prefixIcon: Icon(Icons.email_outlined),
               ),
-
-              const SizedBox(height: 20),
-
-              const Center(
-                child: Text(
-                  'Welcome Back!',
-                  style: TextStyle(
-                    fontSize: 26,
-                    fontWeight: FontWeight.bold,
-                    color: navyBlue,
-                  ),
-                ),
-              ),
-
-              const SizedBox(height: 8),
-
-              const Center(
-                child: Text(
-                  'Login to your Shramashakti account',
-                  style: TextStyle(color: Colors.blueGrey),
-                ),
-              ),
-
-              const SizedBox(height: 35),
-
-              const Text(
-                'Email Address',
-                style: TextStyle(fontWeight: FontWeight.w600),
-              ),
-
-              const SizedBox(height: 8),
-
-              TextFormField(
-                controller: emailController,
-                keyboardType: TextInputType.emailAddress,
-                decoration: const InputDecoration(
-                  hintText: 'Enter your email',
-                  prefixIcon: Icon(Icons.email_outlined),
-                  border: OutlineInputBorder(),
-                ),
-                validator: (value) {
-                  if (value == null || value.trim().isEmpty) {
-                    return 'Please enter your email.';
-                  }
-                  if (!RegExp(
-                    r'^[^@]+@[^@]+\.[^@]+$',
-                  ).hasMatch(value.trim())) {
-                    return 'Enter a valid email address.';
-                  }
-                  return null;
-                },
-              ),
-
-              const SizedBox(height: 20),
-
-              const Text(
-                'Password',
-                style: TextStyle(fontWeight: FontWeight.w600),
-              ),
-
-              const SizedBox(height: 8),
-
-              TextFormField(
-                controller: passwordController,
-                obscureText: hidePassword,
-                decoration: InputDecoration(
-                  hintText: 'Enter your password',
-                  prefixIcon: const Icon(Icons.lock_outline),
-                  border: const OutlineInputBorder(),
-                  suffixIcon: IconButton(
-                    icon: Icon(
-                      hidePassword
-                          ? Icons.visibility_off
-                          : Icons.visibility,
-                    ),
-                    onPressed: () {
-                      setState(() {
-                        hidePassword = !hidePassword;
-                      });
-                    },
-                  ),
-                ),
-                validator: (value) {
-                  if (value == null || value.isEmpty) {
-                    return 'Please enter your password.';
-                  }
-                  return null;
-                },
-              ),
-
-              const SizedBox(height: 10),
-
-              Align(
-                alignment: Alignment.centerRight,
-                child: TextButton(
-                  onPressed: forgotPassword,
-                  child: const Text('Forgot Password?'),
-                ),
-              ),
-
-              const SizedBox(height: 20),
-
-              SizedBox(
-                width: double.infinity,
-                height: 52,
-                child: ElevatedButton(
-                  onPressed: isLoading ? null : loginCustomer,
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: navyBlue,
-                    foregroundColor: Colors.white,
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(12),
-                    ),
-                  ),
-                  child: isLoading
-                      ? const CircularProgressIndicator(
-                          color: Colors.white,
-                        )
-                      : const Text(
-                          'LOGIN',
-                          style: TextStyle(
-                            fontSize: 16,
-                            fontWeight: FontWeight.bold,
-                          ),
-                        ),
-                ),
-              ),
-
-              const SizedBox(height: 25),
-
-              Center(
-                child: TextButton(
-                  onPressed: () {
-                    Navigator.pop(context);
-                  },
-                  child: const Text(
-                    "Don't have an account? Register",
-                  ),
-                ),
-              ),
-            ],
+              validator: (value) {
+                if (value == null || value.trim().isEmpty) {
+                  return 'Enter your email.';
+                }
+                if (!RegExp(r'^[^@]+@[^@]+\.[^@]+$').hasMatch(value.trim())) {
+                  return 'Enter a valid email address.';
+                }
+                return null;
+              },
+            ),
           ),
-        ),
+          const SizedBox(height: 15),
+          AnimatedEntrance(
+            delay: const Duration(milliseconds: 140),
+            child: TextFormField(
+              controller: _password,
+              obscureText: _hidePassword,
+              textInputAction: TextInputAction.done,
+              autofillHints: const [AutofillHints.password],
+              onFieldSubmitted: (_) => _loading ? null : _login(),
+              decoration: InputDecoration(
+                labelText: 'Password',
+                prefixIcon: const Icon(Icons.lock_outline_rounded),
+                suffixIcon: IconButton(
+                  tooltip: _hidePassword ? 'Show password' : 'Hide password',
+                  onPressed: () =>
+                      setState(() => _hidePassword = !_hidePassword),
+                  icon: AnimatedSwitcher(
+                    duration: const Duration(milliseconds: 180),
+                    child: Icon(
+                      _hidePassword
+                          ? Icons.visibility_off_outlined
+                          : Icons.visibility_outlined,
+                      key: ValueKey(_hidePassword),
+                    ),
+                  ),
+                ),
+              ),
+              validator: (value) => value == null || value.isEmpty
+                  ? 'Enter your password.'
+                  : null,
+            ),
+          ),
+          Align(
+            alignment: Alignment.centerRight,
+            child: TextButton(
+              onPressed: () => Navigator.of(context).push(
+                fadeSlideRoute(
+                  ForgotPassword(initialEmail: _email.text.trim()),
+                ),
+              ),
+              child: const Text('Forgot password?'),
+            ),
+          ),
+          const SizedBox(height: 8),
+          AnimatedPressButton(
+            expand: true,
+            onPressed: _loading ? null : _login,
+            child: FilledButton(
+              onPressed: _loading ? null : _login,
+              style: FilledButton.styleFrom(
+                backgroundColor: ShramashaktiColors.aqua,
+                foregroundColor: ShramashaktiColors.deep,
+                padding: const EdgeInsets.symmetric(vertical: 16),
+              ),
+              child: _loading
+                  ? const SizedBox.square(
+                      dimension: 21,
+                      child: CircularProgressIndicator(
+                        strokeWidth: 2.5,
+                        color: ShramashaktiColors.deep,
+                      ),
+                    )
+                  : const Text(
+                      'LOG IN',
+                      style: TextStyle(
+                        fontWeight: FontWeight.w800,
+                        letterSpacing: 1,
+                      ),
+                    ),
+            ),
+          ),
+          const SizedBox(height: 14),
+          TextButton(
+            onPressed: () => Navigator.of(context)
+                .pushReplacement(fadeSlideRoute(const CustomerRegistration())),
+            child: const Text('New to Shramashakti? Create an account'),
+          ),
+        ],
       ),
-    );
-  }
+    ),
+  );
 }
